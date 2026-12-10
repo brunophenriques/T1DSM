@@ -4,14 +4,14 @@
 \usepackage{booktabs,longtable,array}
 \newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
 \newcommand{\code}[1]{\texttt{\small #1}}
-\title{Supplementary material: inconsistencies in the original UnimNeuron baseline}
-\author{Workflow 4 (D.~Padilha), group 17}
+\title{Supplementary material (T17):\\inconsistencies in the original UnimNeuron baseline}
+\author{Bruno Henriques, Diogo Padilha, Jo\~ao Pinho, Lu\'is Soeiro, Maria In\^es Santos (Group 17)\\NOVA Information Management School (NOVA IMS)}
 \date{}
 \begin{document}
 \maketitle
 
 \section*{S1. Inconsistencies in the original model and scripts}
-Each row gives what we found, the evidence, its effect on the results, and how the project handles it. File and line references are to the repository snapshot used for this report; line numbers of \code{ENF\_UnimNeuron\_Safe.py} are those of the upstream file, which is byte-identical in the repository; those of \code{exp\_sota\_comparison.py} are those of the repository version (one guarded import, three lines longer than upstream after line 110). ``Reproduced here'' means we ran it ourselves (river 0.26.1, evolvingfuzzysystems 0.1.5); the six streams listed in S2 were run offline, Elec2 and CreditCard need a download and were not.
+Each row gives what we found, the evidence, its effect on the results, and how the project handles it. File and line references are to the repository snapshot used for this report; line numbers of \code{ENF\_UnimNeuron\_Safe.py} are those of the upstream file, which is byte-identical in the repository; those of \code{exp\_sota\_comparison.py} are those of the repository version (one guarded import, three lines longer than upstream after line 110). ``Reproduced here'' means we ran it ourselves (river 0.26.1, evolvingfuzzysystems 0.1.5); the six streams listed in Section S2 were run offline, Elec2 and CreditCard need a download and were not.
 
 \small
 \begin{longtable}{@{}r P{3.0cm} P{6.2cm} P{5.2cm} P{5.2cm}@{}}
@@ -24,11 +24,11 @@ Each row gives what we found, the evidence, its effect on the results, and how t
  & Kept in the \code{ref} configuration so that it mirrors the published one exactly, and documented in the protocol.\\
 2 & Rule cap deletes the newest rule
  & Reproduced here with \code{max\_rules=5}: at the cap, the rule just created is the one removed in 99.93\% of cases on Agrawal (19\,398/19\,411), 99.98\% ConceptDrift, 99.92\% RandomRBF, 99.98\% Sine, 99.95\% Bananas, and 91.1\% on Phishing (226/248). A new rule is created on about 97\% of Agrawal samples (19\,416 of 20\,000).
- & The rule base freezes after the first few samples; the model predicts close to the majority class (S2). Rule creation and turnover counted by object identity are strongly underestimated (19 vs.\ 4\,438 real creations on S3, seed 0).
+  & The rule base almost freezes after the first hundred or so samples; the model predicts close to the majority class (Section S2). Rule creation and turnover counted by object identity are strongly underestimated (19 vs.\ 4\,438 real creations on the Agrawal-based WF4 stream S3, seed 0).
  & Exact counters by wrapping \code{\_create\_rule} (\code{rules\_created\_exact}, \code{rules\_evicted\_exact}); main comparisons use \code{max\_rules=None}; the capped model is kept as \code{*\_REF}.\\
 3 & Merge never fires
  & \code{\_maybe\_merge\_last\_rule} (line 297) returns unless \code{n\_rules > 5} (line 298) and \code{min(support) >= 10} (line 318), but it runs right after creation, when the new rule has support 1. Zero merges in all 500 runs of \code{wf4\_runs.csv}.
- & Rule merging is dead code, so the proposal's ``created, merged and pruned'' (H3) reduces to created and evicted.
+ & Rule merging is dead code, so the proposal's ``created, merged and pruned'' (hypothesis H3 of the original proposal, not of the paper) reduces to created and evicted.
  & Reported as a structural finding; counters record merges (always 0); no change to the model.\\
 4 & Uniform weights $1/d$ at start
  & \code{current\_feature\_weights} is initialised to $1/d$ (line 194) and first recomputed at \code{K\%50==0} (line 277). With the reference configuration on Agrawal ($d=9$, N=3\,000), four of the five surviving rules still have $w=0.111$ for every feature.
@@ -36,7 +36,7 @@ Each row gives what we found, the evidence, its effect on the results, and how t
  & Treated as a scale effect: \code{NO\_W} and \code{FULL\_REF} vs.\ \code{NO\_W\_REF} are reported as tests of scale, not of information; \code{SHUFFLED\_W} preserves scale.\\
 5 & \code{rule.w} only set at creation or merge
  & \code{\_create\_rule} copies the current vector (line 283); nothing updates \code{w} afterwards, and merging (never triggered, row 3) only averages.
- & Per-rule weights lag the global ones, so the weights used for prediction can be outdated after drift (H6).
+ & Per-rule weights never follow the global ones: an existing rule keeps the weights of its birth for life, so the weights used for prediction are outdated after drift (H6). New relevance reaches the rule base only through rules created after the drift.
  & Both the global weights and the per-rule weights are logged and analysed separately.\\
 6 & \code{self.rng} never used
  & Created at line 179 from \code{random\_state}; no other reference in the file.
@@ -53,7 +53,7 @@ Each row gives what we found, the evidence, its effect on the results, and how t
 9 & Elec2 \code{date} used as a feature
  & The loader passes every river feature, including \code{date}, a monotone time index (range 0--0.03 in the first 10\,000 rows, per the WF1 check). In the WF1 runs, its mean global weight is 0.21 (near the floor), and final accuracy is 0.5915 with it vs.\ 0.5916 without.
  & A time index is not a covariate; the effect on accuracy and weights looks negligible here, but it leaks order information into distances.
- & Dropped in the protocol streams; every Elec2 result is also run without \code{date}.\\
+ & Dropped in the protocol streams; every Elec2 result is also run with \code{date}, with the same conclusions.\\
 \bottomrule
 \end{longtable}
 \normalsize
@@ -78,5 +78,5 @@ CreditCard\_real & 5\,000 & 0.999 / 0.999 / 5 & not run & -- & needs download\\
 \end{tabular}
 \end{center}
 
-Fallbacks and instabilities are 0 in the published table and in all our runs. For context, the majority-class rate in our runs is 0.673 (Agrawal), 0.672 (ConceptDrift), 0.581 (RandomRBF), 0.538 (Sine), 0.551 (Bananas) and 0.562 (Phishing): on Agrawal and ConceptDrift the published accuracy equals the majority rate to three decimals, which is consistent with row 2 of S1.
+Fallbacks and instabilities are 0 in the published table and in all our runs. For context, the majority-class rate in our runs is 0.673 (Agrawal), 0.672 (ConceptDrift), 0.581 (RandomRBF), 0.538 (Sine), 0.551 (Bananas) and 0.562 (Phishing): on Agrawal and ConceptDrift the published accuracy equals the majority rate to three decimals, which is consistent with row 2 of Section S1.
 \end{document}
