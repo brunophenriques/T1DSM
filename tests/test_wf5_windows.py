@@ -215,6 +215,31 @@ def test_valid_stream_metadata(saved_input_factory, name):
     assert runs[0]["widths"] == ([1000 if name == "S2" else 0] if runs[0]["dps"] else [])
 
 
+def test_elec2_without_meta_uses_summary(saved_input_factory):
+    # The committed Elec2 runs predate meta.json; WF5 reads seed and n from the run folder's summary.json.
+    from wf5_windows.analyze_wf5 import load_runs
+    path = saved_input_factory("Elec2")
+    path.unlink()
+    (path.parent.parent / "summary.json").write_text(
+        json.dumps({"config": {"seeds": [0], "stream": {"n": 10000}}}), encoding="utf-8")
+    runs, _, _ = load_runs("Elec2")
+    assert len(runs) == 1 and runs[0]["n"] == 10000 and runs[0]["dps"] == []
+
+
+def test_elec2_without_meta_or_summary_fails(saved_input_factory):
+    from wf5_windows.analyze_wf5 import load_runs
+    saved_input_factory("Elec2").unlink()
+    with pytest.raises(ValueError, match="Elec2 seed 0"):
+        load_runs("Elec2")
+
+
+def test_drift_stream_still_requires_meta(saved_input_factory):
+    from wf5_windows.analyze_wf5 import load_runs
+    saved_input_factory("S1").unlink()
+    with pytest.raises(ValueError, match="S1 seed 0: missing required file"):
+        load_runs("S1")
+
+
 @pytest.mark.parametrize("name,field,value", [
     ("S1", "drift_points", "missing"), ("S2", "drift_widths", "missing"),
     ("S4", "drift_points", []), ("S3", "drift_points", "missing"),

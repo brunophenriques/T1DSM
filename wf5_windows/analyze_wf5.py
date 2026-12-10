@@ -53,11 +53,15 @@ def load_runs(name):
     for seed, sd in sorted(found.items()):
         def fail(message):
             raise ValueError(f"{name} seed {seed}: {message}")
-        for filename in ("checkpoints.npz", "meta.json"):
-            if not (sd / filename).is_file():
-                fail(f"missing required file {sd / filename}")
+        if not (sd / "checkpoints.npz").is_file():
+            fail(f"missing required file {sd / 'checkpoints.npz'}")
+        if not (sd / "meta.json").is_file() and name != "Elec2":
+            fail(f"missing required file {sd / 'meta.json'}")
         try:
-            meta = json.loads((sd / "meta.json").read_text())
+            if (sd / "meta.json").is_file():
+                meta = json.loads((sd / "meta.json").read_text())
+            else:
+                meta = _elec2_meta_from_summary(base, seed)
             with np.load(sd / "checkpoints.npz", allow_pickle=False) as archive:
                 z = {key: archive[key] for key in archive.files}
             t, G = z["t"], z["G"]
@@ -124,6 +128,22 @@ def load_runs(name):
                          names=names, rel_before=st.get("rel_before"), rel_after=st.get("rel_after"),
                          recovery=_wf2_recovery(sd)))
     return runs, k, role
+
+
+def _elec2_meta_from_summary(base, seed):
+    """The saved Elec2 runs in results_relevance/ predate meta.json. Elec2 has no drift points, so the fields
+    WF5 needs are taken from the run folder's summary.json, written by the same run: the seed must be one of
+    its seeds, n is its stream length and d is the number of features in the saved checkpoints."""
+    summary_path = base / "summary.json"
+    if not summary_path.is_file():
+        raise ValueError(f"missing required file {summary_path} (no meta.json either)")
+    config = json.loads(summary_path.read_text())["config"]
+    if seed not in config["seeds"]:
+        raise ValueError(f"seed {seed} is not in {summary_path}")
+    with np.load(base / f"seed_{seed}" / "checkpoints.npz", allow_pickle=False) as archive:
+        d = int(archive["G"].shape[1])
+    n = int(config["stream"]["n"])
+    return dict(seed=seed, n=n, d=d, stream=dict(n=n, d=d), drift_points=[], drift_widths=[])
 
 
 def _wf2_recovery(sd):
