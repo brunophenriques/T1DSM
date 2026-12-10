@@ -92,7 +92,10 @@ Single commands, if you want only one part:
 configs are in `configs/wf2/` and the SQ1 Elec2 configs are in `wf1_stability/configs/`. Experiments use seeds
 0–9; seed 99 is reserved for the pilot and the oracle check. The model is deterministic, so a seed fixes the
 stream. Each run folder `<outdir>/<config>/<variant>/seed_<s>/` holds `checkpoints.npz`/`.csv`, `per_rule.csv`,
-`metrics.json` and `meta.json` (git commit, library versions, stream parameters, rule-event counts).
+`metrics.json` and `meta.json` (git commit, library versions, stream parameters, rule-event counts). The runs in
+`results_relevance/` (Elec2 and the 19 Nov exploratory runs) predate `meta.json`: their folders are
+`results_relevance/<config>/seed_<s>/` with `checkpoints.npz`, `per_rule.csv` and `metrics.json`, and the run
+settings are in `results_relevance/<config>/summary.json`. WF5 reads the Elec2 seed and length from that file.
 
 ## 3. Baseline
 
